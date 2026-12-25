@@ -6,12 +6,19 @@ from unittest.mock import MagicMock
 import pytest
 
 from jms.core.resources import AssetInfo
-from jms.transport.ssh import SSHTerminal, connect_ssh, open_koko_transport
+from jms.transport.ssh import (
+    SSHTerminal, connect_ssh, open_koko_transport, open_ssh_terminal,
+)
 from jms.exceptions import TerminalError
 
 ASSET = AssetInfo(
     id="asset-uuid-1", name="web1", address="10.0.0.1",
     account="@USER", protocol="ssh",
+)
+K8S_ASSET = AssetInfo(
+    id="k8s-asset-uuid", name="dev-cluster",
+    address="https://k8s.example.com", account="k8s-token",
+    protocol="k8s",
 )
 
 
@@ -92,6 +99,23 @@ def test_connect_ssh_returns_terminal_and_closes(
         assert term.backend_name == "ssh"
 
     transport.close.assert_called_once()  # closed on context exit
+
+
+def test_open_ssh_terminal_passes_asset_protocol(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    transport = MagicMock()
+    open_transport = MagicMock(return_value=transport)
+    session = _session()
+    monkeypatch.setattr("jms.transport.ssh.open_koko_transport", open_transport)
+
+    terminal = open_ssh_terminal(session, K8S_ASSET)
+
+    assert terminal.backend_name == "ssh"
+    open_transport.assert_called_once_with(
+        session, K8S_ASSET, protocol="k8s", connect_method="web_cli",
+    )
+    terminal.close()
 
 
 def test_execute_reads_stdout_until_channel_close() -> None:

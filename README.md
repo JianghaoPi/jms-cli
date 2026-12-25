@@ -75,7 +75,7 @@ jms ls -q mysql              # filter by keyword
 
 ### Remote command execution
 
-`-b ssh|ws|auto` selects the backend (auto = SSH first, WebSocket fallback).
+`-b ssh|ws|auto` selects the backend (auto = SSH first, WebSocket fallback; K8s assets try WebSocket first).
 The remote exit code is propagated to the local shell.
 
 ```bash

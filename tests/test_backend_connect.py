@@ -19,6 +19,11 @@ ASSET = AssetInfo(
     id="asset-uuid-1", name="web1", address="10.0.0.1",
     account="@USER", protocol="ssh",
 )
+K8S_ASSET = AssetInfo(
+    id="k8s-asset-uuid", name="dev-cluster",
+    address="https://k8s.example.com", account="k8s-token",
+    protocol="k8s",
+)
 
 
 def _term(name: str) -> MagicMock:
@@ -57,6 +62,42 @@ def test_connect_auto_prefers_ssh(monkeypatch: pytest.MonkeyPatch) -> None:
     with connect(MagicMock(), ASSET, backend=BackendType.AUTO) as term:
         assert term.backend_name == "ssh"
     assert not ws_called
+
+
+def test_connect_auto_prefers_ws_for_k8s(monkeypatch: pytest.MonkeyPatch) -> None:
+    ssh_called = []
+    monkeypatch.setattr(
+        "jms.transport.open_ssh_terminal",
+        lambda s, a: ssh_called.append(1) or _term("ssh"),
+    )
+    monkeypatch.setattr(
+        "jms.transport.open_ws_terminal", lambda s, a: _term("ws"),
+    )
+
+    with connect(MagicMock(), K8S_ASSET, backend=BackendType.AUTO) as term:
+        assert term.backend_name == "ws"
+
+    assert not ssh_called
+
+
+def test_connect_auto_falls_back_to_ssh_for_k8s(monkeypatch: pytest.MonkeyPatch) -> None:
+    attempts = []
+
+    def _fail_ws(s, a):
+        attempts.append("ws")
+        raise TerminalError("websocket connect failed")
+
+    def _open_ssh(s, a):
+        attempts.append("ssh")
+        return _term("ssh")
+
+    monkeypatch.setattr("jms.transport.open_ws_terminal", _fail_ws)
+    monkeypatch.setattr("jms.transport.open_ssh_terminal", _open_ssh)
+
+    with connect(MagicMock(), K8S_ASSET, backend=BackendType.AUTO) as term:
+        assert term.backend_name == "ssh"
+
+    assert attempts == ["ws", "ssh"]
 
 
 def test_connect_auto_falls_back_to_ws(monkeypatch: pytest.MonkeyPatch) -> None:

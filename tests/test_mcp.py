@@ -40,6 +40,14 @@ def _fake_asset() -> AssetInfo:
     )
 
 
+def _fake_k8s_asset() -> AssetInfo:
+    return AssetInfo(
+        id="k8s-a1", name="dev-cluster",
+        address="https://k8s.example.com", account="k8s-token",
+        protocol="k8s",
+    )
+
+
 # ──── registration ──────────────────────────────────────────────
 
 
@@ -141,6 +149,30 @@ def test_jms_exec_tool_success(monkeypatch) -> None:
     monkeypatch.setattr("jms.transport.connect", _ok_connect)
     result = _tool_fn("jms_exec")(asset="web-01", command="whoami")
     assert result == "hello\n"
+
+
+def test_jms_exec_preserves_k8s_asset_protocol(monkeypatch) -> None:
+    monkeypatch.setattr("jms.config.load_config", lambda path=None: _fake_config())
+    monkeypatch.setattr(JMSSession, "login", lambda self: None)
+    monkeypatch.setattr(
+        "jms.core.resources.resolve_asset",
+        lambda session, asset, account=None, protocol=None: _fake_k8s_asset(),
+    )
+    connected_assets = []
+
+    @contextmanager
+    def _capture_connect(session, asset, backend=None):
+        connected_assets.append(asset)
+        yield MagicMock(execute=MagicMock(return_value="pod-output"))
+
+    monkeypatch.setattr("jms.transport.connect", _capture_connect)
+
+    result = _tool_fn("jms_exec")(
+        asset="dev-cluster", command="kubectl get pods",
+    )
+
+    assert result == "pod-output"
+    assert connected_assets[0].protocol == "k8s"
 
 
 def test_jms_exec_tool_error(monkeypatch) -> None:

@@ -366,7 +366,9 @@ def open_ssh_terminal(session: JMSSession, asset: AssetInfo) -> SSHTerminal:
     Raises:
         TerminalError: Connection failed (after one retry).
     """
-    return SSHTerminal(open_koko_transport(session, asset))
+    return SSHTerminal(open_koko_transport(
+        session, asset, protocol=asset.protocol, connect_method="web_cli",
+    ))
 
 
 @contextmanager

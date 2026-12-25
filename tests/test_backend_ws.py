@@ -17,6 +17,11 @@ ASSET = AssetInfo(
     id="asset-uuid-1", name="web1", address="10.0.0.1",
     account="@USER", protocol="ssh",
 )
+K8S_ASSET = AssetInfo(
+    id="k8s-asset-uuid", name="dev-cluster",
+    address="https://k8s.example.com", account="k8s-token",
+    protocol="k8s",
+)
 
 
 class FakeWebSocket:
@@ -108,6 +113,27 @@ def test_connect_ws_url_scheme_ws(monkeypatch: pytest.MonkeyPatch) -> None:
     url = factory.call_args.args[0]
     assert url.startswith("ws://jump.internal/koko/ws/terminal/")
     assert factory.call_args.kwargs["origin"] == "http://jump.internal"
+
+
+def test_connect_ws_uses_k8s_asset_protocol(monkeypatch: pytest.MonkeyPatch) -> None:
+    ws = FakeWebSocket([
+        (1, json.dumps({"id": "ws-k8s-1"}).encode()),
+        (2, b"dev-cluster# "),
+    ])
+    _patch_create(monkeypatch, ws)
+    session = _session()
+
+    with connect_ws(session, K8S_ASSET):
+        pass
+
+    path, payload = session.api_post.call_args.args
+    assert path == "/api/v1/authentication/connection-token/"
+    assert payload == {
+        "asset": "k8s-asset-uuid",
+        "account": "k8s-token",
+        "protocol": "k8s",
+        "connect_method": "web_cli",
+    }
 
 
 def test_connect_ws_retries_with_fresh_token(

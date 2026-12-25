@@ -498,7 +498,9 @@ def open_ws_terminal(session: JMSSession, asset: AssetInfo) -> WSTerminal:
 
     def _create_and_connect() -> websocket.WebSocket:
         """Create a fresh token and open the WebSocket."""
-        token = create_connection_token(session, asset)
+        token = create_connection_token(
+            session, asset, protocol=asset.protocol, connect_method="web_cli",
+        )
 
         ts = int(time.time() * 1000)
         ws_url = (

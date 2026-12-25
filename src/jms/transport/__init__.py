@@ -123,7 +123,10 @@ def connect(
 def _open_auto(session: JMSSession, asset: AssetInfo) -> AbstractTerminal:
     """Try each backend in AUTO order; on failure log and try the next."""
     last_err: TerminalError | None = None
-    for name in auto_sequence():
+    sequence = auto_sequence()
+    if asset.protocol.lower() == "k8s":
+        sequence.reverse()
+    for name in sequence:
         try:
             return open_backend(name, session, asset)
         except TerminalError as err:
